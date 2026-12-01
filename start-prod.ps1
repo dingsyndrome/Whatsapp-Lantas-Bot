@@ -1,46 +1,40 @@
-# Jalankan SIGAP dalam mode produksi (satu port: UI + API).
+# Jalankan SIGAP mode produksi di laptop ini (tanpa Docker).
 #
-# Pemakaian:
-#   .\start-prod.ps1              # port 3000
-#   .\start-prod.ps1 -Port 8080   # port lain
-#   .\start-prod.ps1 -Rebuild     # build ulang dulu (setelah ada perubahan kode)
-#
-# Catatan: tutup jendela ini = server berhenti. Untuk hidup otomatis,
-# lihat bagian "Daftar sebagai tugas Windows" di README.
+# Dipakai manual maupun oleh Task Scheduler "SIGAP Auto Start".
+# Skrip menolak jalan bila server sudah aktif di port yang sama.
 
 param(
-  [int]$Port = 3000,
-  [switch]$Rebuild
+  [int]$Port = 3000
 )
 
 $ErrorActionPreference = 'Stop'
-Set-Location $PSScriptRoot
+$root = $PSScriptRoot
+Set-Location $root
 
-$node = if (Test-Path 'C:\Program Files\nodejs\node.exe') {
-  'C:\Program Files\nodejs\node.exe'
-} else {
-  (Get-Command node).Source
+# Sudah berjalan? Jangan buat instance kedua (menyebabkan sesi WhatsApp bentrok).
+$existing = Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue
+if ($existing) {
+  Write-Output "SIGAP sudah berjalan di port $Port (PID $($existing[0].OwningProcess)). Tidak menjalankan ulang."
+  return
 }
 
-if ($Rebuild -or -not (Test-Path 'dist/index.html')) {
-  Write-Host '› Build dashboard (vite + tsc)…' -ForegroundColor Cyan
-  & $node 'node_modules\vite\bin\vite.js' build
-}
+$node = 'C:\Program Files\nodejs\node.exe'
+if (-not (Test-Path $node)) { $node = (Get-Command node).Source }
 
 $env:NODE_ENV = 'production'
 $env:PORT = "$Port"
+$env:TEMP = Join-Path $root '.tmp-build'
+$env:TMP = $env:TEMP
+New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null
 
-$ips = Get-NetIPAddress -AddressFamily IPv4 |
-  Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } |
-  Select-Object -ExpandProperty IPAddress
+$logOut = Join-Path $root 'data\server-out.log'
+$logErr = Join-Path $root 'data\server-err.log'
 
-Write-Host ''
-Write-Host "  SIGAP berjalan pada port $Port" -ForegroundColor Green
-Write-Host "  Lokal   : http://localhost:$Port"
-foreach ($ip in $ips) {
-  Write-Host "  Jaringan: http://${ip}:$Port"
-}
-Write-Host '  Hentikan: Ctrl+C'
-Write-Host ''
+Start-Process -FilePath $node `
+  -ArgumentList 'node_modules\tsx\dist\cli.mjs', 'server/index.ts' `
+  -WorkingDirectory $root `
+  -WindowStyle Hidden `
+  -RedirectStandardOutput $logOut `
+  -RedirectStandardError $logErr
 
-& $node 'node_modules\tsx\dist\cli.mjs' 'server/index.ts'
+Write-Output "SIGAP dimulai pada port $Port. Log: $logOut"

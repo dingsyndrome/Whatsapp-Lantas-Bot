@@ -27,6 +27,22 @@ import type { AvailableGroup, WhatsAppStatusDTO } from '../../shared/types.js';
 type Status = 'disconnected' | 'connecting' | 'qr' | 'authenticated' | 'connected' | 'mock' | 'error';
 
 /**
+ * Versi WhatsApp Web untuk handshake.
+ *
+ * Versi bawaan Baileys (2.3000.1043857760) ditolak server dengan kode 405
+ * "Connection Failure", sehingga QR tidak pernah muncul. Versi di bawah sudah
+ * diuji menghasilkan QR. Bisa ditimpa lewat env WA_WEB_VERSION="2.3000.x.y".
+ */
+function resolveWaVersion(): [number, number, number] {
+  const raw = process.env.WA_WEB_VERSION?.trim();
+  if (raw) {
+    const match = raw.match(/^(\d+)\.(\d+)\.(\d+)/);
+    if (match) return [Number(match[1]), Number(match[2]), Number(match[3])];
+  }
+  return [2, 3000, 1051993126];
+}
+
+/**
  * Driver WhatsApp berbasis protokol WebSocket (Baileys) — tanpa Chromium.
  * Dipakai ketika `whatsapp-web.js` tidak kompatibel lagi dengan WhatsApp Web
  * versi terbaru (gejala: downloadMedia/getChats melempar error `r`).
@@ -113,6 +129,7 @@ class BaileysManager {
 
       const socket = makeWASocket({
         auth: state,
+        version: resolveWaVersion(),
         browser: Browsers.ubuntu('SIGAP'),
         printQRInTerminal: false,
         syncFullHistory: false,
