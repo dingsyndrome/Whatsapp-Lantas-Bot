@@ -3,7 +3,8 @@
 Repo ini adalah **produksi** SIGAP — WhatsApp Command Center untuk rekapitulasi
 kegiatan Polantas.
 
-- Bot produksi berjalan di **VPS `43.134.7.167`** (Docker, port 3000).
+- Bot produksi berjalan di **VPS `43.156.29.89`** (Windows Server 2022, port 3000, tanpa Docker).
+- VPS lama `43.134.7.167` sudah tidak dipakai karena instance dihapus penyedia.
 - Nomor WhatsApp produksi: **`6282181281252`** (driver **Baileys**).
 
 ## 🚫 Jangan pernah menjalankan bot di mesin lokal
@@ -49,24 +50,31 @@ Jangan menjalankan `docker compose down -v`, `rm -rf data`, atau sejenisnya.
 
 ## 🚀 Alur deploy
 
+Produksi saat ini berjalan native di Windows Server 2022 (tanpa Docker), jadi
+workflow `Deploy` di GitHub Actions tidak dipakai lagi.
+
 ```
 git push origin main
-   → GitHub Actions "CI"      (typecheck · test · build · smoke)
-   → GitHub Actions "Deploy"  (hanya bila CI sukses)
-   → SSH ke VPS: git reset --hard origin/main && docker compose up -d --build
-   → health check http://43.134.7.167:3000/api/health
+   → GitHub Actions "CI" (typecheck · test · build)
+   → deploy manual via SSH Administrator@43.156.29.89
+   → salin file yang berubah, restart task "SIGAP Server"
+   → health check http://43.156.29.89:3000/api/health
 ```
+
+Proses dijalankan Task Scheduler sebagai SYSTEM:
+
+- `SIGAP Server` — start saat boot, menjalankan `C:\sigap\start-sigap.ps1`
+- `SIGAP Backup` — backup harian 02:00 ke `data\backup`
 
 Deploy tidak menyentuh `data/` maupun `storage/`, jadi sesi WhatsApp tetap
 tersimpan dan **tidak perlu scan QR ulang**.
 
-Kalau CI gagal, deploy otomatis dibatalkan. Untuk deploy darurat yang tetap
-ingin dijalankan, gunakan tab **Actions → Deploy → Run workflow**.
+Panduan lengkap pemasangan ada di `docs/deploy-windows.md`.
 
 ## 🧪 Menambah fitur
 
 1. Edit kode + tambah/ubah test bila relevan.
 2. `pnpm typecheck && pnpm test` sampai hijau.
 3. Commit, lalu `git push origin main`.
-4. Pantau tab **Actions**; deploy otomatis setelah CI hijau.
-5. Verifikasi di `http://43.134.7.167:3000`.
+4. Deploy manual ke VPS sesuai `docs/deploy-windows.md`.
+5. Verifikasi di `http://43.156.29.89:3000`.

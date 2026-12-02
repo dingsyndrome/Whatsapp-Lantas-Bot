@@ -348,7 +348,14 @@ export function classifyTurjawaliActivity(
   const margin = topScore - secondScore;
   const ambiguous = topScore > 0 && margin < 1.5;
 
-  let type: TurjawaliType = topScore >= 2.6 && (margin >= 0.7 || topScore >= 5) ? topType : 'LAINNYA';
+  // Kategori ditetapkan bila bukti kuat (>= 2.6, mis. kata kunci caption) atau
+  // bila ada kata kunci OCR dengan selisih jelas. Tanpa Sprin, satu kata kunci
+  // OCR (bobot 1.1) sebelumnya selalu jatuh ke LAINNYA; sekarang cukup untuk
+  // menetapkan kategori dengan catatan bahwa dasarnya hanya kata kunci.
+  const strongEvidence = topScore >= 2.6 && (margin >= 0.7 || topScore >= 5);
+  const keywordEvidence =
+    keywordHits.length > 0 && topScore >= 1.1 && margin >= 0.5;
+  let type: TurjawaliType = strongEvidence || keywordEvidence ? topType : 'LAINNYA';
   const total = ranked.reduce((sum, [, value]) => sum + value, 0);
   const share = total > 0 ? topScore / total : 0;
   let confidence =
@@ -360,6 +367,12 @@ export function classifyTurjawaliActivity(
           98
         );
   if (type === 'LAINNYA') confidence = Math.min(confidence, 42);
+
+  if (type !== 'LAINNYA' && !strongEvidence && keywordEvidence) {
+    reasons.push(
+      `Kategori ${TURJAWALI_LABELS[topType]} ditetapkan dari kata kunci OCR (${topScore.toFixed(1)}) tanpa pencocokan Sprin.`
+    );
+  }
 
   if (type !== 'LAINNYA' && ambiguous) {
     reasons.push(

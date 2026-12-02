@@ -109,6 +109,22 @@ describe('Turjawali classification engine', () => {
     expect(result.reasons.join(' ')).toMatch(/Patroli Malam/);
   });
 
+  it('classifies from OCR keyword alone without caption or Sprin', () => {
+    const result = classifyTurjawaliActivity({
+      ocr: {
+        timeText: '11:43',
+        capturedAt: new Date(2026, 11, 2, 11, 43),
+        address: 'Jl. Letjend Suprapto No.21, Kepatihan, Tulungagung',
+        unitName: 'Satlantas Polres Tulungagung',
+        rawText: 'SAT LANTAS UJIAN PRAKTEK SIM 11:43 02/12/2026'
+      }
+    });
+    expect(result.type).toBe('REGIDENT');
+    expect(result.keywordHits).toContain('sim');
+    expect(result.reasons.join(' ')).toMatch(/kata kunci OCR/i);
+    expect(result.confidence).toBeGreaterThanOrEqual(38);
+  });
+
   it('returns LAINNYA when there is no strong signal', () => {
     const result = classifyTurjawaliActivity({
       caption: 'Dokumentasi kegiatan hari ini',
