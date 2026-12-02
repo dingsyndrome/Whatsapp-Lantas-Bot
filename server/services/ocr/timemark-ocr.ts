@@ -280,6 +280,14 @@ export async function extractTimemarkFromFile(filePath: string): Promise<Timemar
 
   let extraction = parseTimemarkText(ocrText, engineConfidence, { minConfidence });
 
+  // Bila PaddleOCR sudah membaca jam, tanggal, dan satuan/alamat, pass Tesseract
+  // berikutnya hanya membuang waktu (tiap pass 4-6 detik di VPS).
+  const paddleComplete =
+    Boolean(extraction.timeText) &&
+    Boolean(extraction.capturedAt) &&
+    Boolean(extraction.unitName || extraction.address) &&
+    extraction.confidence >= minConfidence;
+
   const criticalMissing =
     !extraction.timeText ||
     !extraction.capturedAt ||
@@ -287,7 +295,7 @@ export async function extractTimemarkFromFile(filePath: string): Promise<Timemar
     !extraction.unitName ||
     extraction.confidence < Math.max(72, minConfidence);
 
-  if (criticalMissing) {
+  if (criticalMissing && !paddleComplete) {
     try {
       const second = await recognize(filePath, 'threshold');
       if (second.text.length > ocrText.length && second.confidence >= engineConfidence * 0.75) {
@@ -303,7 +311,7 @@ export async function extractTimemarkFromFile(filePath: string): Promise<Timemar
   // Pass ketiga: watermark putih besar di sisi kiri foto terang.
   const stillMissing =
     !extraction.timeText || !extraction.capturedAt || !extraction.unitName;
-  if (stillMissing) {
+  if (stillMissing && !paddleComplete) {
     try {
       const third = await recognize(filePath, 'watermark');
       if (third.text.trim().length > 0) {
@@ -324,7 +332,7 @@ export async function extractTimemarkFromFile(filePath: string): Promise<Timemar
 
   // Lapis 1: crop area jam (kiri-bawah) — menyelamatkan digit "1" yang hilang
   // dan jam yang tidak terbaca sama sekali pada foto watermark putih besar.
-  const region = await readWatermarkRegion(filePath);
+  const region = paddleComplete ? null : await readWatermarkRegion(filePath);
   if (region && region.text.trim().length > 0) {
     const regionExtraction = parseTimemarkText(region.text, region.confidence, {
       minConfidence
