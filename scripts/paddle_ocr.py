@@ -12,6 +12,14 @@ Jalankan: python scripts/paddle_ocr.py <path-gambar>
 import json
 import sys
 
+# Windows memakai cp1252 secara default; paksa UTF-8 agar teks non-ASCII
+# tidak membuat proses gagal saat mencetak JSON.
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+import sys
+
 
 def run_v3(image_path):
     from rapidocr import RapidOCR

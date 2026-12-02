@@ -69,7 +69,9 @@ export async function paddleRecognize(imagePath: string): Promise<PaddleResult> 
   const { stdout } = await execFileAsync(python, [scriptPath, imagePath], {
     timeout: 180_000,
     maxBuffer: 32 * 1024 * 1024,
-    windowsHide: true
+    windowsHide: true,
+    // Pastikan skrip Python mencetak UTF-8 walau console Windows memakai cp1252.
+    env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' }
   });
 
   let parsed: { lines?: PaddleLine[]; error?: string };
